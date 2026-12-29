@@ -15,6 +15,7 @@ import {
   Button,
   CameraViewfinder,
   GameHud,
+  TouchControls,
   TwilightGarden,
 } from '../components';
 import {
@@ -536,6 +537,36 @@ export function GameScreen({
           </div>
         )}
       </div>
+
+      {/* Responsive Mobile Touch Controls */}
+      <TouchControls
+        disabled={isPaused || Boolean(activeStation)}
+        canOpenCamera={capturedCount < state.photoStations.length}
+        onMoveLeftChange={(active) => {
+          inputRef.current.left = active;
+        }}
+        onMoveRightChange={(active) => {
+          inputRef.current.right = active;
+        }}
+        onJumpChange={(active) => {
+          if (active && !inputRef.current.jump) {
+            jumpJustPressedRef.current = true;
+          }
+          inputRef.current.jump = active;
+        }}
+        onOpenCamera={() => {
+          const px = playerRef.current.x + playerRef.current.width / 2;
+          const py = playerRef.current.y + playerRef.current.height / 2;
+          const nearest = state.photoStations
+            .filter((s) => !s.captured)
+            .sort(
+              (a, b) =>
+                Math.hypot(a.x - px, a.y - py) -
+                Math.hypot(b.x - px, b.y - py),
+            )[0];
+          if (nearest) setActiveStationId(nearest.id);
+        }}
+      />
 
       {/* Controls Bar */}
       {activeStation && (
