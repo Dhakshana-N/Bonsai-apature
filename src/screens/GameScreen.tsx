@@ -51,6 +51,7 @@ interface GameScreenProps {
 }
 
 const FILTER_OPTIONS: BarrierColor[] = ['emerald', 'amber', 'sky', 'rose'];
+const CAMERA_INTERACT_RADIUS = 16;
 
 export function GameScreen({
   state,
@@ -132,6 +133,30 @@ export function GameScreen({
     setTimeLeftSec(duration);
   }, [state.levelId]);
 
+  const getNearbyStation = () => {
+    const currentState = stateRef.current;
+    const px = playerRef.current.x + playerRef.current.width / 2;
+    const py = playerRef.current.y + playerRef.current.height / 2;
+    return currentState.photoStations
+      .filter((s) => !s.captured)
+      .map((s) => ({
+        station: s,
+        dist: Math.hypot(s.x - px, s.y - py),
+      }))
+      .filter((entry) => entry.dist <= CAMERA_INTERACT_RADIUS)
+      .sort((a, b) => a.dist - b.dist)[0]?.station;
+  };
+
+  const nearbyStation = state.photoStations
+    .filter((s) => !s.captured)
+    .find(
+      (s) =>
+        Math.hypot(
+          s.x - (player.x + player.width / 2),
+          s.y - (player.y + player.height / 2),
+        ) <= CAMERA_INTERACT_RADIUS,
+    );
+
   // Keyboard controls
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -150,17 +175,9 @@ export function GameScreen({
       }
       if (e.code === 'KeyE' || e.code === 'Enter') {
         if (activeStationId || isPaused) return;
-        const currentState = stateRef.current;
-        const px = playerRef.current.x + playerRef.current.width / 2;
-        const py = playerRef.current.y + playerRef.current.height / 2;
-        const nearestStation = currentState.photoStations
-          .filter((s) => !s.captured)
-          .sort(
-            (a, b) =>
-              Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py),
-          )[0];
-        if (nearestStation) {
-          setActiveStationId(nearestStation.id);
+        const stationInRange = getNearbyStation();
+        if (stationInRange) {
+          setActiveStationId(stationInRange.id);
         }
         return;
       }
@@ -598,7 +615,7 @@ export function GameScreen({
       {/* Responsive Mobile Touch Controls */}
       <TouchControls
         disabled={isPaused || Boolean(activeStation)}
-        canOpenCamera={capturedCount < state.photoStations.length}
+        canOpenCamera={Boolean(nearbyStation)}
         onMoveLeftChange={(active) => {
           inputRef.current.left = active;
         }}
@@ -612,16 +629,8 @@ export function GameScreen({
           inputRef.current.jump = active;
         }}
         onOpenCamera={() => {
-          const px = playerRef.current.x + playerRef.current.width / 2;
-          const py = playerRef.current.y + playerRef.current.height / 2;
-          const nearest = state.photoStations
-            .filter((s) => !s.captured)
-            .sort(
-              (a, b) =>
-                Math.hypot(a.x - px, a.y - py) -
-                Math.hypot(b.x - px, b.y - py),
-            )[0];
-          if (nearest) setActiveStationId(nearest.id);
+          const stationInRange = getNearbyStation();
+          if (stationInRange) setActiveStationId(stationInRange.id);
         }}
       />
 

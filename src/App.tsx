@@ -30,12 +30,14 @@ import {
 export default function App() {
   const [screen, setScreen] = useState<ScreenId>('title');
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
+  const [restartCount, setRestartCount] = useState(0);
   const [gameState, setGameState] = useState<GameState>(() =>
     createInitialGameState(),
   );
 
   const handleStartLevel = (levelId: number) => {
     setGameState((prev) => startLevel(prev, levelId));
+    setRestartCount((c) => c + 1);
     setScreen('playing');
   };
 
@@ -142,7 +144,7 @@ export default function App() {
 
         {isActiveStage && (
           <GameScreen
-            key="game"
+            key={`game-${gameState.levelId}-${restartCount}`}
             state={gameState}
             reducedMotion={settings.reducedMotion}
             onAdjustAperture={(delta) => {
