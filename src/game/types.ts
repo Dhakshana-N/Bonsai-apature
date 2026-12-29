@@ -19,12 +19,15 @@ export type GameStatus =
 
 export type BarrierColor = 'emerald' | 'amber' | 'sky' | 'rose';
 
+export type PlatformSurface = 'grass' | 'wood' | 'stone' | 'pergola';
+
 export interface Platform {
   id: string;
   x: number; // percentage 0-100 across stage
   y: number; // percentage 0-100 from top
   width: number; // percentage width
   kind: 'solid' | 'elevated' | 'fragile';
+  surface?: PlatformSurface;
 }
 
 export interface Checkpoint {

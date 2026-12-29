@@ -276,30 +276,33 @@ export function GameScreen({
 
       {/* Stage Viewport */}
       <div className="relative h-80 w-full overflow-hidden rounded-3xl border border-stone-800 bg-gradient-to-b from-stone-900/80 via-stone-950/90 to-stone-950 shadow-inner sm:h-96">
-        {/* Platforms (elevated platforms glide smoothly) */}
-        {movingPlatforms.map((platform) => (
-          <div
-            key={platform.id}
-            style={{
-              left: `${platform.x}%`,
-              top: `${platform.y}%`,
-              width: `${platform.width}%`,
-              height: '3.5%',
-            }}
-            className={`absolute rounded-full border ${
-              platform.kind === 'fragile'
-                ? 'border-dashed border-amber-400/60 bg-amber-500/20'
-                : platform.kind === 'elevated'
-                  ? 'border-emerald-400/50 bg-emerald-950/90 shadow-[0_0_16px_rgba(16,185,129,0.2)]'
-                  : 'border-stone-600/80 bg-stone-700'
-            }`}
-            title={
-              platform.kind === 'elevated'
-                ? 'Moving platform'
-                : `${platform.kind} platform`
-            }
-          />
-        ))}
+        {/* Platforms (grass, wood, stone, pergola surfaces) */}
+        {movingPlatforms.map((platform) => {
+          const surfaceClass =
+            platform.surface === 'grass'
+              ? 'border-emerald-400/60 bg-emerald-800/80'
+              : platform.surface === 'wood'
+                ? 'border-amber-500/60 bg-amber-900/80'
+                : platform.surface === 'pergola'
+                  ? 'border-teal-300/60 bg-teal-950/90 shadow-[0_0_16px_rgba(45,212,191,0.22)]'
+                  : 'border-stone-500/80 bg-stone-700/90';
+
+          return (
+            <div
+              key={platform.id}
+              style={{
+                left: `${platform.x}%`,
+                top: `${platform.y}%`,
+                width: `${platform.width}%`,
+                height: '3.5%',
+              }}
+              className={`absolute rounded-full border ${surfaceClass} ${
+                platform.kind === 'fragile' ? 'border-dashed' : ''
+              }`}
+              title={`${platform.surface ?? platform.kind} ${platform.kind === 'elevated' ? '(moving terrace)' : 'platform'}`}
+            />
+          );
+        })}
 
         {/* Player Character with Animation States */}
         <div
