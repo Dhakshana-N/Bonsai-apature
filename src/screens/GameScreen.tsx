@@ -17,9 +17,11 @@ import { Button } from '../components';
 import {
   BARRIER_COLORS,
   GAME_LIMITS,
+  LIGHT_BARRIER_STYLES,
   createMovingPlatforms,
   createPlayerAtCheckpoint,
   getLevelById,
+  getTimedBarrierState,
   soundEngine,
   stepMovingPlatforms,
   stepPlayerPhysics,
@@ -28,6 +30,7 @@ import {
   type InputState,
   type MovingPlatformState,
   type PlayerState,
+  type TimedBarrierState,
 } from '../game';
 
 interface GameScreenProps {
@@ -64,6 +67,12 @@ export function GameScreen({
   );
   const [player, setPlayer] = useState<PlayerState>(() =>
     createPlayerAtCheckpoint(state.checkpoints[0]),
+  );
+  const [barrierStates, setBarrierStates] = useState<TimedBarrierState[]>(() =>
+    state.barriers.map((_, idx) => getTimedBarrierState(0, idx * 2.1)),
+  );
+  const lastBarrierColorsRef = useRef<string[]>(
+    barrierStates.map((b) => b.color),
   );
 
   const inputRef = useRef<InputState>({
@@ -159,11 +168,35 @@ export function GameScreen({
       const jumpJustPressed = jumpJustPressedRef.current;
       jumpJustPressedRef.current = false;
 
+      const currentBarrierStates = currentState.barriers.map((_, idx) =>
+        getTimedBarrierState(elapsedSec, idx * 2.1),
+      );
+      currentBarrierStates.forEach((bs, idx) => {
+        if (
+          lastBarrierColorsRef.current[idx] &&
+          lastBarrierColorsRef.current[idx] !== bs.color
+        ) {
+          soundEngine.play('barrierShift');
+        }
+        lastBarrierColorsRef.current[idx] = bs.color;
+      });
+      setBarrierStates(currentBarrierStates);
+
+      // Timed barrier rule: Cyan allows the player through; Amber/Red block unless unlocked
+      const effectiveBarriers = currentState.barriers.map((barrier, idx) => {
+        const bs = currentBarrierStates[idx];
+        const passable = bs ? bs.color === 'cyan' : barrier.unlocked;
+        return {
+          ...barrier,
+          unlocked: barrier.unlocked || passable,
+        };
+      });
+
       const { player: nextPlayer, events } = stepPlayerPhysics(
         playerRef.current,
         inputRef.current,
         nextPlatforms,
-        currentState.barriers,
+        effectiveBarriers,
         activeCheckpoint,
         dt,
         jumpJustPressed,
@@ -292,9 +325,12 @@ export function GameScreen({
           <span className="mt-1 ml-2 h-1.5 w-1.5 rounded-full bg-stone-950" />
         </div>
 
-        {/* Color-coded Barriers */}
-        {state.barriers.map((barrier) => {
-          const style = BARRIER_COLORS[barrier.color];
+        {/* Timed Colour-Coded Light Barriers (Cyan -> Amber -> Red) */}
+        {state.barriers.map((barrier, idx) => {
+          const timed =
+            barrierStates[idx] ?? getTimedBarrierState(0, idx * 2.1);
+          const style = LIGHT_BARRIER_STYLES[timed.color];
+          const isOpen = barrier.unlocked || timed.color === 'cyan';
           return (
             <div
               key={barrier.id}
@@ -303,23 +339,31 @@ export function GameScreen({
                 top: `${barrier.y}%`,
                 height: `${barrier.height}%`,
               }}
-              className={`absolute flex w-3 -translate-x-1/2 flex-col items-center justify-start rounded-full border transition-opacity ${
-                barrier.unlocked
-                  ? 'border-stone-700 bg-stone-800/30 opacity-35'
-                  : `${style.border} ${style.bg}`
-              }`}
-              title={`${barrier.label} (${barrier.unlocked ? 'Unlocked' : 'Locked'})`}
+              className={`absolute flex w-3 -translate-x-1/2 flex-col items-center justify-start rounded-full border transition-all duration-300 ${
+                isOpen
+                  ? `${style.bar} opacity-45`
+                  : `${style.bar} ${style.glow} opacity-100`
+              } ${timed.isWarning ? 'animate-pulse' : ''}`}
+              title={`${barrier.label} · ${style.name} (${isOpen ? 'Open' : 'Blocked'})`}
             >
               <span
-                className={`-mt-6 inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap ${style.border} ${style.bg} ${style.text}`}
+                className={`-mt-7 inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap ${style.badge}`}
               >
-                {barrier.unlocked ? (
+                {isOpen ? (
                   <ShieldCheck className="h-3 w-3" />
                 ) : (
                   <Shield className="h-3 w-3" />
                 )}
-                {barrier.label}
+                {style.name}
+                {timed.isWarning ? ` → ${LIGHT_BARRIER_STYLES[timed.nextColor].name}` : ''}
               </span>
+              {/* Subtle countdown fill showing time until next color switch */}
+              <div className="mt-1 h-full w-1 overflow-hidden rounded-full bg-stone-950/60">
+                <div
+                  style={{ height: `${Math.round((1 - timed.progress) * 100)}%` }}
+                  className={`w-full rounded-full transition-all duration-100 ${style.dot}`}
+                />
+              </div>
             </div>
           );
         })}
