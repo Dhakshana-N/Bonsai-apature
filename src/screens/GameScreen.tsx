@@ -263,10 +263,10 @@ export function GameScreen({
       });
       setBarrierStates(currentBarrierStates);
 
-      // Timed barrier rule: Cyan allows the player through; Amber/Red block unless unlocked
+      // Timed barrier rule: Cyan and Amber (warning) allow passage; only Red blocks
       const effectiveBarriers = currentState.barriers.map((barrier, idx) => {
         const bs = currentBarrierStates[idx];
-        const passable = bs ? bs.color === 'cyan' : barrier.unlocked;
+        const passable = bs ? bs.color !== 'red' : barrier.unlocked;
         return {
           ...barrier,
           unlocked: barrier.unlocked || passable,
@@ -483,7 +483,7 @@ export function GameScreen({
           const timed =
             barrierStates[idx] ?? getTimedBarrierState(0, idx * 2.1);
           const style = LIGHT_BARRIER_STYLES[timed.color];
-          const isOpen = barrier.unlocked || timed.color === 'cyan';
+          const isOpen = barrier.unlocked || timed.color !== 'red';
           return (
             <div
               key={barrier.id}

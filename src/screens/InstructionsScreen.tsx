@@ -93,7 +93,7 @@ export function InstructionsScreen({
         </span>
         <span className="flex items-center gap-2 text-amber-200">
           <span className="h-2.5 w-2.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.8)]" />
-          Amber · Caution / Blocked
+          Amber · Warning (Passable)
         </span>
         <span className="flex items-center gap-2 text-rose-200">
           <span className="h-2.5 w-2.5 rounded-full bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.8)]" />
