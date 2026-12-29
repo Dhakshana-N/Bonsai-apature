@@ -282,16 +282,19 @@ export function GameScreen({
           reducedMotion={reducedMotion}
         />
 
-        {/* Platforms (grass, wood, stone, pergola surfaces) */}
+        {/* Platforms (grass, wood, stone, pergola surfaces with rich material styling) */}
         {movingPlatforms.map((platform) => {
-          const surfaceClass =
-            platform.surface === 'grass'
-              ? 'border-emerald-400/60 bg-emerald-800/80'
-              : platform.surface === 'wood'
-                ? 'border-amber-500/60 bg-amber-900/80'
-                : platform.surface === 'pergola'
-                  ? 'border-teal-300/60 bg-teal-950/90 shadow-[0_0_16px_rgba(45,212,191,0.22)]'
-                  : 'border-stone-500/80 bg-stone-700/90';
+          const isGrass = platform.surface === 'grass';
+          const isWood = platform.surface === 'wood';
+          const isPergola = platform.surface === 'pergola';
+
+          const surfaceClass = isGrass
+            ? 'border-emerald-300/70 bg-gradient-to-b from-emerald-500 via-emerald-700 to-amber-950 shadow-[0_4px_14px_rgba(16,185,129,0.22)]'
+            : isWood
+              ? 'border-amber-400/70 bg-gradient-to-b from-amber-600 via-amber-800 to-stone-950 shadow-[0_4px_14px_rgba(245,158,11,0.2)]'
+              : isPergola
+                ? 'border-teal-300/80 bg-gradient-to-b from-teal-500/80 via-teal-800 to-stone-950 shadow-[0_0_20px_rgba(45,212,191,0.3)]'
+                : 'border-stone-400/70 bg-gradient-to-b from-stone-400 via-stone-600 to-stone-900 shadow-[0_4px_14px_rgba(0,0,0,0.45)]';
 
           return (
             <div
@@ -300,17 +303,36 @@ export function GameScreen({
                 left: `${platform.x}%`,
                 top: `${platform.y}%`,
                 width: `${platform.width}%`,
-                height: '3.5%',
+                height: '3.8%',
               }}
-              className={`absolute rounded-full border ${surfaceClass} ${
-                platform.kind === 'fragile' ? 'border-dashed' : ''
+              className={`absolute overflow-hidden rounded-lg border ${surfaceClass} ${
+                platform.kind === 'fragile' ? 'border-dashed opacity-90' : ''
               }`}
               title={`${platform.surface ?? platform.kind} ${platform.kind === 'elevated' ? '(moving terrace)' : 'platform'}`}
-            />
+            >
+              {/* Material surface detail */}
+              {isGrass && (
+                <div className="h-1 w-full bg-emerald-200/70" />
+              )}
+              {isWood && (
+                <div className="flex h-full w-full justify-evenly opacity-45">
+                  <span className="h-full w-px bg-stone-950" />
+                  <span className="h-full w-px bg-stone-950" />
+                  <span className="h-full w-px bg-stone-950" />
+                </div>
+              )}
+              {isPergola && (
+                <div className="flex h-full w-full items-center justify-between px-1.5 opacity-80">
+                  <span className="h-1.5 w-1.5 rounded-full bg-teal-200" />
+                  <span className="h-0.5 flex-1 mx-1 bg-teal-200/40" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-teal-200" />
+                </div>
+              )}
+            </div>
           );
         })}
 
-        {/* Player Character with Animation States */}
+        {/* Animated Garden Photographer Character */}
         <div
           style={{
             left: `${player.x}%`,
@@ -318,24 +340,52 @@ export function GameScreen({
             width: `${player.width}%`,
             height: `${player.height}%`,
           }}
-          className={`absolute z-10 flex origin-bottom items-start justify-center rounded-t-xl rounded-b-md border shadow-[0_0_18px_rgba(16,185,129,0.45)] transition-transform duration-100 ${
+          className={`absolute z-10 flex origin-bottom items-end justify-center transition-transform duration-100 ${
             player.facing === 'left' ? '-scale-x-100' : ''
           } ${
             player.animState === 'jump'
-              ? 'scale-x-90 scale-y-115 border-sky-300 bg-sky-400/90'
+              ? 'scale-x-90 scale-y-115'
               : player.animState === 'fall'
-                ? 'scale-x-95 scale-y-108 border-amber-300 bg-amber-400/90'
+                ? 'scale-x-95 scale-y-108'
                 : player.animState === 'land'
-                  ? 'scale-x-125 scale-y-75 border-emerald-200 bg-emerald-300'
+                  ? 'scale-x-125 scale-y-75'
                   : player.animState === 'run'
-                    ? 'skew-x-[-10deg] border-emerald-200 bg-emerald-400'
+                    ? 'skew-x-[-10deg]'
                     : player.animState === 'walk'
-                      ? 'skew-x-[-4deg] border-emerald-300 bg-emerald-400/95'
-                      : 'border-emerald-300 bg-emerald-400/90'
+                      ? 'skew-x-[-4deg]'
+                      : ''
           }`}
-          title={`State: ${player.animState}`}
+          title={`Photographer · ${player.animState}`}
         >
-          <span className="mt-1 ml-2 h-1.5 w-1.5 rounded-full bg-stone-950" />
+          <svg
+            viewBox="0 0 36 52"
+            className="h-full w-full overflow-visible drop-shadow-[0_0_12px_rgba(52,211,153,0.45)]"
+          >
+            {/* Wide garden hat */}
+            <ellipse cx="18" cy="11" rx="15" ry="4" fill="#d6d3d1" />
+            <path d="M9 11 Q18 1 27 11 Z" fill="#a8a29e" />
+            {/* Head */}
+            <circle cx="18" cy="17" r="6" fill="#fde68a" />
+            {/* Tunic / coat */}
+            <path
+              d="M9 24 Q18 22 27 24 L29 42 H7 Z"
+              fill={
+                player.animState === 'jump'
+                  ? '#38bdf8'
+                  : player.animState === 'fall'
+                    ? '#fbbf24'
+                    : '#10b981'
+              }
+            />
+            {/* Scarf accent */}
+            <rect x="11" y="23" width="14" height="3.5" rx="1.5" fill="#fb7185" />
+            {/* Mini camera on chest */}
+            <rect x="18" y="29" width="9" height="6.5" rx="1.5" fill="#1c1917" />
+            <circle cx="22.5" cy="32.2" r="2" fill="#67e8f9" />
+            {/* Boots */}
+            <rect x="10" y="42" width="5" height="8" rx="2" fill="#292524" />
+            <rect x="21" y="42" width="5" height="8" rx="2" fill="#292524" />
+          </svg>
         </div>
 
         {/* Timed Colour-Coded Light Barriers (Cyan -> Amber -> Red) */}
