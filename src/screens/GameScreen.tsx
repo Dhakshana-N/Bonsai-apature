@@ -530,7 +530,7 @@ export function GameScreen({
                 Restart Stage
               </Button>
               <Button variant="ghost" onClick={onExitToLevels}>
-                Level Select
+                Main Menu
               </Button>
             </div>
           </div>

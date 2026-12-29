@@ -1,11 +1,12 @@
 import { motion } from 'framer-motion';
-import { ArrowLeft, CheckCircle2, Lock, Play } from 'lucide-react';
+import { ArrowLeft, Camera, CheckCircle2, Lock, Play, Trophy } from 'lucide-react';
 import { Button } from '../components';
 import { LEVELS } from '../game';
 
 interface LevelSelectScreenProps {
   unlockedLevels: number[];
   completedLevels: number[];
+  bestScores?: Record<number, number>;
   reducedMotion: boolean;
   onSelectLevel: (levelId: number) => void;
   onBack: () => void;
@@ -14,6 +15,7 @@ interface LevelSelectScreenProps {
 export function LevelSelectScreen({
   unlockedLevels,
   completedLevels,
+  bestScores = {},
   reducedMotion,
   onSelectLevel,
   onBack,
@@ -69,14 +71,23 @@ export function LevelSelectScreen({
 
                 <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-stone-300">
                   <span className="rounded-md bg-stone-800 px-2 py-0.5">
-                    {level.platforms.length} platforms
+                    {level.platforms.length} terraces
                   </span>
                   <span className="rounded-md bg-stone-800 px-2 py-0.5">
                     {level.barriers.length} barriers
                   </span>
-                  <span className="rounded-md bg-stone-800 px-2 py-0.5">
-                    {level.photoStations.length} stations
+                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-emerald-300">
+                    <Camera className="h-3 w-3" />
+                    {isCompleted
+                      ? `${level.photoStations.length}/${level.photoStations.length}`
+                      : `0/${level.photoStations.length}`}
                   </span>
+                  {bestScores[level.id] ? (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-amber-300">
+                      <Trophy className="h-3 w-3" />
+                      Best {bestScores[level.id]}
+                    </span>
+                  ) : null}
                 </div>
               </div>
 

@@ -125,6 +125,11 @@ export default function App() {
             key="levelSelect"
             unlockedLevels={gameState.unlockedLevels}
             completedLevels={gameState.completedLevels}
+            bestScores={
+              gameState.score > 0
+                ? { [gameState.levelId]: gameState.score }
+                : {}
+            }
             reducedMotion={settings.reducedMotion}
             onSelectLevel={handleStartLevel}
             onBack={() => setScreen('title')}
@@ -151,7 +156,7 @@ export default function App() {
             onCaptureStation={handleCaptureStation}
             onTogglePause={handleTogglePause}
             onRestartLevel={() => handleStartLevel(gameState.levelId)}
-            onExitToLevels={() => setScreen('levelSelect')}
+            onExitToLevels={() => setScreen('title')}
             onTimeUp={() => {
               soundEngine.play('land');
               setGameState((prev) => ({ ...prev, status: 'gameOver' }));
