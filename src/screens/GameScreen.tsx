@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Camera,
@@ -16,9 +17,17 @@ import { Button } from '../components';
 import {
   BARRIER_COLORS,
   GAME_LIMITS,
+  createMovingPlatforms,
+  createPlayerAtCheckpoint,
   getLevelById,
+  soundEngine,
+  stepMovingPlatforms,
+  stepPlayerPhysics,
   type BarrierColor,
   type GameState,
+  type InputState,
+  type MovingPlatformState,
+  type PlayerState,
 } from '../game';
 
 interface GameScreenProps {
@@ -50,6 +59,114 @@ export function GameScreen({
   const isPaused = state.status === 'paused';
   const capturedCount = state.photoStations.filter((s) => s.captured).length;
 
+  const [movingPlatforms, setMovingPlatforms] = useState<MovingPlatformState[]>(
+    () => createMovingPlatforms(state.platforms),
+  );
+  const [player, setPlayer] = useState<PlayerState>(() =>
+    createPlayerAtCheckpoint(state.checkpoints[0]),
+  );
+
+  const inputRef = useRef<InputState>({ left: false, right: false, jump: false });
+  const platformsRef = useRef<MovingPlatformState[]>(movingPlatforms);
+  const playerRef = useRef<PlayerState>(player);
+  const stateRef = useRef<GameState>(state);
+
+  stateRef.current = state;
+
+  // Reset physics when switching levels
+  useEffect(() => {
+    const freshPlatforms = createMovingPlatforms(state.platforms);
+    const activeCp =
+      state.checkpoints.find((c) => c.id === state.activeCheckpointId) ??
+      state.checkpoints[0];
+    const freshPlayer = createPlayerAtCheckpoint(activeCp);
+    platformsRef.current = freshPlatforms;
+    playerRef.current = freshPlayer;
+    setMovingPlatforms(freshPlatforms);
+    setPlayer(freshPlayer);
+  }, [state.levelId]);
+
+  // Keyboard controls
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') inputRef.current.left = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') inputRef.current.right = true;
+      if (
+        e.code === 'Space' ||
+        e.code === 'ArrowUp' ||
+        e.code === 'KeyW'
+      ) {
+        inputRef.current.jump = true;
+        e.preventDefault();
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') inputRef.current.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') inputRef.current.right = false;
+      if (
+        e.code === 'Space' ||
+        e.code === 'ArrowUp' ||
+        e.code === 'KeyW'
+      ) {
+        inputRef.current.jump = false;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
+
+  // Main physics loop
+  useEffect(() => {
+    if (isPaused) return;
+    let rafId = 0;
+    let lastTime = performance.now();
+    let elapsedSec = 0;
+
+    const tick = (now: number) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      elapsedSec += dt;
+
+      const currentState = stateRef.current;
+      const activeCheckpoint =
+        currentState.checkpoints.find(
+          (c) => c.id === currentState.activeCheckpointId,
+        ) ?? currentState.checkpoints[0];
+
+      const nextPlatforms = stepMovingPlatforms(
+        platformsRef.current,
+        elapsedSec,
+      );
+      const { player: nextPlayer, events } = stepPlayerPhysics(
+        playerRef.current,
+        inputRef.current,
+        nextPlatforms,
+        currentState.barriers,
+        activeCheckpoint,
+        dt,
+      );
+
+      if (events.jumped) soundEngine.play('jump');
+      if (events.landed) soundEngine.play('land');
+      if (events.stepped) soundEngine.play('footstep');
+      if (events.respawned) soundEngine.play('checkpoint');
+
+      platformsRef.current = nextPlatforms;
+      playerRef.current = nextPlayer;
+      setMovingPlatforms(nextPlatforms);
+      setPlayer(nextPlayer);
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [isPaused, state.levelId]);
+
   return (
     <motion.section
       initial={reducedMotion ? false : { opacity: 0, y: 12 }}
@@ -69,13 +186,16 @@ export function GameScreen({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
           <HudPill label="Score" value={state.score.toString()} />
           <HudPill label="Focus" value={`${state.focus}%`} />
           <HudPill
             label="Stations"
             value={`${capturedCount}/${state.photoStations.length}`}
           />
+          {player.respawnCount > 0 && (
+            <HudPill label="Respawns" value={player.respawnCount.toString()} />
+          )}
           <div className="flex items-center gap-1 text-rose-300">
             <Heart className="h-3.5 w-3.5 fill-rose-400/30" />
             <span className="font-semibold">{state.mistakesLeft}</span>
@@ -99,25 +219,46 @@ export function GameScreen({
 
       {/* Stage Viewport */}
       <div className="relative h-80 w-full overflow-hidden rounded-3xl border border-stone-800 bg-gradient-to-b from-stone-900/80 via-stone-950/90 to-stone-950 shadow-inner sm:h-96">
-        {/* Platforms */}
-        {state.platforms.map((platform) => (
+        {/* Platforms (elevated platforms glide smoothly) */}
+        {movingPlatforms.map((platform) => (
           <div
             key={platform.id}
             style={{
               left: `${platform.x}%`,
               top: `${platform.y}%`,
               width: `${platform.width}%`,
+              height: '3.5%',
             }}
-            className={`absolute h-3 rounded-full border ${
+            className={`absolute rounded-full border ${
               platform.kind === 'fragile'
                 ? 'border-dashed border-amber-400/60 bg-amber-500/20'
                 : platform.kind === 'elevated'
-                  ? 'border-emerald-400/40 bg-stone-700/90'
+                  ? 'border-emerald-400/50 bg-emerald-950/90 shadow-[0_0_16px_rgba(16,185,129,0.2)]'
                   : 'border-stone-600/80 bg-stone-700'
             }`}
-            title={`${platform.kind} platform`}
+            title={
+              platform.kind === 'elevated'
+                ? 'Moving platform'
+                : `${platform.kind} platform`
+            }
           />
         ))}
+
+        {/* Player Character */}
+        <div
+          style={{
+            left: `${player.x}%`,
+            top: `${player.y}%`,
+            width: `${player.width}%`,
+            height: `${player.height}%`,
+          }}
+          className={`absolute z-10 flex items-start justify-center rounded-t-xl rounded-b-md border border-emerald-300 bg-emerald-400/90 shadow-[0_0_18px_rgba(16,185,129,0.45)] transition-transform ${
+            player.facing === 'left' ? '-scale-x-100' : ''
+          }`}
+          title="Player (Move: A/D or Arrows, Jump: W/Up/Space)"
+        >
+          <span className="mt-1 ml-2 h-1.5 w-1.5 rounded-full bg-stone-950" />
+        </div>
 
         {/* Color-coded Barriers */}
         {state.barriers.map((barrier) => {
@@ -200,6 +341,13 @@ export function GameScreen({
             </button>
           );
         })}
+
+        {/* Controls hint */}
+        <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-stone-950/70 px-2.5 py-1 text-[10px] text-stone-400">
+          Move: <span className="text-stone-200">A / D</span> or{' '}
+          <span className="text-stone-200">← / →</span> · Jump:{' '}
+          <span className="text-stone-200">W / ↑ / Space</span>
+        </div>
 
         {/* Pause Menu Overlay */}
         {isPaused && (
