@@ -60,7 +60,7 @@ export const PHYSICS = {
   groundDecel: 240,
   airAccel: 145,
   airDecel: 60,
-  jumpVelocity: -52,
+  jumpVelocity: -64, // comfortably reaches every terrace (max height ~17.3 units)
   jumpCutMultiplier: 0.48,
   coyoteTime: 0.12, // forgiving edge-jump timing
   jumpBufferTime: 0.12, // pre-landing jump buffer
@@ -295,7 +295,7 @@ export function stepPlayerPhysics(
     const overlapsX = x + player.width > px && x < px + pw;
     if (!overlapsX) continue;
 
-    if (vy >= 0 && prevBottom <= py + 2.5 && y + player.height >= py) {
+    if (vy >= 0 && prevBottom <= py + 4.5 && y + player.height >= py) {
       y = py - player.height;
       vy = 0;
       grounded = true;
