@@ -4,16 +4,19 @@ import {
   Camera,
   Check,
   Flag,
-  Heart,
   Minus,
-  Pause,
   Play,
   Plus,
   RotateCcw,
   Shield,
   ShieldCheck,
 } from 'lucide-react';
-import { Button, CameraViewfinder, TwilightGarden } from '../components';
+import {
+  Button,
+  CameraViewfinder,
+  GameHud,
+  TwilightGarden,
+} from '../components';
 import {
   BARRIER_COLORS,
   GAME_LIMITS,
@@ -272,52 +275,22 @@ export function GameScreen({
       transition={{ duration: 0.25, ease: 'easeOut' }}
       className="relative flex flex-1 flex-col gap-5"
     >
-      {/* Top HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-800/80 bg-stone-900/70 px-4 py-3 backdrop-blur-sm">
-        <div>
-          <div className="text-[11px] uppercase tracking-wider text-stone-400">
-            Stage {level.id} · {level.difficulty}
-          </div>
-          <div className="text-sm font-semibold text-stone-100">
-            {level.name}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <HudPill label="Score" value={state.score.toString()} />
-          <HudPill label="Focus" value={`${state.focus}%`} />
-          <HudPill
-            label="Stations"
-            value={`${capturedCount}/${state.photoStations.length}`}
-          />
-          <HudPill
-            label="Twilight"
-            value={`${Math.floor(timeLeftSec / 60)}:${String(Math.floor(timeLeftSec % 60)).padStart(2, '0')}`}
-          />
-          <HudPill label="State" value={player.animState} />
-          {player.respawnCount > 0 && (
-            <HudPill label="Respawns" value={player.respawnCount.toString()} />
-          )}
-          <div className="flex items-center gap-1 text-rose-300">
-            <Heart className="h-3.5 w-3.5 fill-rose-400/30" />
-            <span className="font-semibold">{state.mistakesLeft}</span>
-          </div>
-          <Button
-            variant="secondary"
-            className="px-3 py-1.5 text-xs"
-            onClick={onTogglePause}
-            icon={
-              isPaused ? (
-                <Play className="h-3.5 w-3.5" />
-              ) : (
-                <Pause className="h-3.5 w-3.5" />
-              )
-            }
-          >
-            {isPaused ? 'Resume' : 'Pause'}
-          </Button>
-        </div>
-      </div>
+      {/* On-Screen Heads-Up Display */}
+      <GameHud
+        levelId={level.id}
+        levelName={level.name}
+        difficulty={level.difficulty}
+        capturedCount={capturedCount}
+        totalStations={state.photoStations.length}
+        score={state.score}
+        mistakesLeft={state.mistakesLeft}
+        timeLeftSec={timeLeftSec}
+        totalTimeSec={levelDurationSec}
+        animState={player.animState}
+        isPaused={isPaused}
+        onTogglePause={onTogglePause}
+        onRestart={onRestartLevel}
+      />
 
       {/* Stage Viewport */}
       <div className="relative h-80 w-full overflow-hidden rounded-3xl border border-stone-800 shadow-inner sm:h-96">
@@ -639,14 +612,5 @@ export function GameScreen({
         </div>
       </div>
     </motion.section>
-  );
-}
-
-function HudPill({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center gap-1.5 rounded-lg bg-stone-800/70 px-2.5 py-1">
-      <span className="text-stone-400">{label}</span>
-      <span className="font-semibold text-stone-100">{value}</span>
-    </div>
   );
 }
