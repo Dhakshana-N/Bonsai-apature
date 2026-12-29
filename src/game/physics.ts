@@ -54,11 +54,11 @@ export interface PhysicsEvents {
 
 export const PHYSICS = {
   gravity: 118,
-  walkSpeed: 28,
-  runSpeed: 42,
-  groundAccel: 210,
-  groundDecel: 240,
-  airAccel: 145,
+  walkSpeed: 18,
+  runSpeed: 27,
+  groundAccel: 150,
+  groundDecel: 220,
+  airAccel: 100,
   airDecel: 60,
   jumpVelocity: -64, // comfortably reaches every terrace (max height ~17.3 units)
   jumpCutMultiplier: 0.48,
