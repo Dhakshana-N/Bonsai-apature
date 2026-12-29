@@ -13,7 +13,7 @@ import {
   Shield,
   ShieldCheck,
 } from 'lucide-react';
-import { Button } from '../components';
+import { Button, CameraViewfinder } from '../components';
 import {
   BARRIER_COLORS,
   GAME_LIMITS,
@@ -64,6 +64,10 @@ export function GameScreen({
 
   const [movingPlatforms, setMovingPlatforms] = useState<MovingPlatformState[]>(
     () => createMovingPlatforms(state.platforms),
+  );
+  const [activeStationId, setActiveStationId] = useState<string | null>(null);
+  const activeStation = state.photoStations.find(
+    (s) => s.id === activeStationId && !s.captured,
   );
   const [player, setPlayer] = useState<PlayerState>(() =>
     createPlayerAtCheckpoint(state.checkpoints[0]),
@@ -400,7 +404,7 @@ export function GameScreen({
               key={station.id}
               type="button"
               disabled={isPaused || station.captured}
-              onClick={() => onCaptureStation(station.id)}
+              onClick={() => setActiveStationId(station.id)}
               style={{ left: `${station.x}%`, top: `${station.y}%` }}
               className={`absolute -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium shadow-lg transition-all cursor-pointer ${
                 station.captured
@@ -456,6 +460,17 @@ export function GameScreen({
       </div>
 
       {/* Controls Bar */}
+      {activeStation && (
+        <CameraViewfinder
+          station={activeStation}
+          initialAperture={state.aperture}
+          onCapture={() => {
+            onCaptureStation(activeStation.id);
+            setActiveStationId(null);
+          }}
+          onClose={() => setActiveStationId(null)}
+        />
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         {/* Aperture Filter Selector */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-stone-800 bg-stone-900/60 px-4 py-3">
