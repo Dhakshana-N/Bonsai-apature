@@ -92,6 +92,10 @@ export default function App() {
     <Layout
       activeScreen={screen}
       showGrid={settings.showGrid}
+      soundEnabled={settings.soundEnabled}
+      onToggleSound={() =>
+        handleUpdateSettings({ soundEnabled: !settings.soundEnabled })
+      }
       onNavigate={(target) => {
         if (target === 'title' && gameState.status === 'playing') {
           setGameState((prev) => ({ ...prev, status: 'paused' }));

@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
-import { Aperture, Settings, Home } from 'lucide-react';
+import { Aperture, Home, Settings, Volume2, VolumeX } from 'lucide-react';
 import type { ScreenId } from '../game';
 
 interface LayoutProps {
   activeScreen: ScreenId;
   showGrid: boolean;
+  soundEnabled?: boolean;
+  onToggleSound?: () => void;
   onNavigate: (screen: ScreenId) => void;
   children: ReactNode;
 }
@@ -12,6 +14,8 @@ interface LayoutProps {
 export function Layout({
   activeScreen,
   showGrid,
+  soundEnabled = true,
+  onToggleSound,
   onNavigate,
   children,
 }: LayoutProps) {
@@ -40,6 +44,21 @@ export function Layout({
           </button>
 
           <nav className="flex items-center gap-1.5">
+            {onToggleSound && (
+              <button
+                type="button"
+                onClick={onToggleSound}
+                aria-label={soundEnabled ? 'Mute audio' : 'Unmute audio'}
+                title={soundEnabled ? 'Audio On' : 'Audio Muted'}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-300 transition-colors hover:bg-stone-800/70 hover:text-stone-100 cursor-pointer"
+              >
+                {soundEnabled ? (
+                  <Volume2 className="h-4 w-4 text-emerald-400" />
+                ) : (
+                  <VolumeX className="h-4 w-4 text-stone-500" />
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onNavigate('title')}

@@ -75,6 +75,21 @@ export function GameScreen({
     () => createMovingPlatforms(state.platforms),
   );
   const [activeStationId, setActiveStationId] = useState<string | null>(null);
+  const [shakeKey, setShakeKey] = useState(0);
+  const [bursts, setBursts] = useState<
+    Array<{ id: number; x: number; y: number; color: 'emerald' | 'amber' }>
+  >([]);
+  const triggerShake = () => {
+    if (!reducedMotion) setShakeKey((k) => k + 1);
+  };
+  const spawnBurst = (x: number, y: number, color: 'emerald' | 'amber') => {
+    if (reducedMotion) return;
+    const id = Date.now() + Math.random();
+    setBursts((prev) => [...prev, { id, x, y, color }]);
+    window.setTimeout(() => {
+      setBursts((prev) => prev.filter((b) => b.id !== id));
+    }, 750);
+  };
   const activeStation = state.photoStations.find(
     (s) => s.id === activeStationId && !s.captured,
   );
@@ -252,7 +267,10 @@ export function GameScreen({
       );
 
       if (events.jumped) soundEngine.play('jump');
-      if (events.landed) soundEngine.play('land');
+      if (events.landed) {
+        soundEngine.play('land');
+        triggerShake();
+      }
       if (events.stepped) soundEngine.play('footstep');
       if (events.respawned) soundEngine.play('checkpoint');
 
@@ -293,8 +311,44 @@ export function GameScreen({
         onRestart={onRestartLevel}
       />
 
-      {/* Stage Viewport */}
-      <div className="relative h-80 w-full overflow-hidden rounded-3xl border border-stone-800 shadow-inner sm:h-96">
+      {/* Stage Viewport with subtle screen shake on heavy landings & shutter snaps */}
+      <motion.div
+        key={shakeKey}
+        initial={shakeKey > 0 ? { x: -4, y: 2 } : false}
+        animate={{ x: 0, y: 0 }}
+        transition={{ type: 'spring', stiffness: 520, damping: 14 }}
+        className="relative h-80 w-full overflow-hidden rounded-3xl border border-stone-800 shadow-inner sm:h-96"
+      >
+        {/* Celebratory particle bursts for checkpoints & perfect captures */}
+        {bursts.map((burst) => (
+          <div
+            key={burst.id}
+            style={{ left: `${burst.x}%`, top: `${burst.y}%` }}
+            className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
+          >
+            {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => {
+              const rad = (angle * Math.PI) / 180;
+              return (
+                <motion.span
+                  key={angle}
+                  initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
+                  animate={{
+                    x: Math.cos(rad) * 34,
+                    y: Math.sin(rad) * 34,
+                    opacity: 0,
+                    scale: 0.4,
+                  }}
+                  transition={{ duration: 0.65, ease: 'easeOut' }}
+                  className={`absolute h-2 w-2 rounded-full ${
+                    burst.color === 'amber'
+                      ? 'bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]'
+                      : 'bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.9)]'
+                  }`}
+                />
+              );
+            })}
+          </div>
+        ))}
         {/* Atmospheric twilight Japanese garden background with smooth player-following parallax */}
         <TwilightGarden
           cameraX={player.x + player.width / 2}
@@ -458,7 +512,10 @@ export function GameScreen({
               key={cp.id}
               type="button"
               disabled={isPaused}
-              onClick={() => onActivateCheckpoint(cp.id)}
+              onClick={() => {
+                spawnBurst(cp.x, cp.y, 'emerald');
+                onActivateCheckpoint(cp.id);
+              }}
               style={{ left: `${cp.x}%`, top: `${cp.y}%` }}
               className={`absolute -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-transform hover:scale-105 cursor-pointer ${
                 cp.activated
@@ -536,7 +593,7 @@ export function GameScreen({
             </div>
           </div>
         )}
-      </div>
+      </motion.div>
 
       {/* Responsive Mobile Touch Controls */}
       <TouchControls
@@ -573,7 +630,11 @@ export function GameScreen({
         <CameraViewfinder
           station={activeStation}
           initialAperture={state.aperture}
-          onCapture={() => {
+          onCapture={(_, isPerfect) => {
+            triggerShake();
+            if (isPerfect) {
+              spawnBurst(activeStation.x, activeStation.y, 'amber');
+            }
             onCaptureStation(activeStation.id);
             setActiveStationId(null);
           }}
