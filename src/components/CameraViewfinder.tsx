@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Camera, Crosshair, Sparkles, X } from 'lucide-react';
 import { Button } from './Button';
@@ -27,6 +27,7 @@ export function CameraViewfinder({
   const [alignment, setAlignment] = useState(() =>
     station.id.charCodeAt(station.id.length - 1) % 2 === 0 ? -24 : 22,
   );
+  const [isFlashing, setIsFlashing] = useState(false);
 
   const style = BARRIER_COLORS[station.color];
 
@@ -58,12 +59,40 @@ export function CameraViewfinder({
   };
 
   const handleCapture = () => {
+    setIsFlashing(true);
     soundEngine.play('shutterSnap');
     if (isPerfect) {
       soundEngine.play('perfectChime');
     }
-    onCapture(accuracy, isPerfect);
+    window.setTimeout(() => {
+      onCapture(accuracy, isPerfect);
+    }, 140);
   };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        e.preventDefault();
+        handleApertureChange(Math.min(GAME_LIMITS.maxAperture, aperture + 4));
+      } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        e.preventDefault();
+        handleApertureChange(Math.max(GAME_LIMITS.minAperture, aperture - 4));
+      } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        e.preventDefault();
+        setAlignment((prev) => Math.max(-40, prev - 4));
+      } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        e.preventDefault();
+        setAlignment((prev) => Math.min(40, prev + 4));
+      } else if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        handleCapture();
+      } else if (e.code === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [aperture, alignment, isPerfect]);
 
   return (
     <motion.div
@@ -105,6 +134,36 @@ export function CameraViewfinder({
 
         {/* Lens Viewport */}
         <div className="relative flex h-64 items-center justify-center overflow-hidden bg-gradient-to-b from-stone-950 via-stone-900 to-stone-950">
+          {/* Rule-of-thirds camera grid */}
+          <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-20">
+            <div className="border-r border-b border-stone-400" />
+            <div className="border-r border-b border-stone-400" />
+            <div className="border-b border-stone-400" />
+            <div className="border-r border-b border-stone-400" />
+            <div className="border-r border-b border-stone-400" />
+            <div className="border-b border-stone-400" />
+            <div className="border-r border-stone-400" />
+            <div className="border-r border-stone-400" />
+            <div />
+          </div>
+
+          {/* Focus corner brackets */}
+          <div
+            className={`pointer-events-none absolute inset-6 rounded-lg transition-colors ${
+              isPerfect ? 'text-emerald-300' : 'text-stone-500/70'
+            }`}
+          >
+            <span className="absolute top-0 left-0 h-4 w-4 border-t-2 border-l-2 border-current" />
+            <span className="absolute top-0 right-0 h-4 w-4 border-t-2 border-r-2 border-current" />
+            <span className="absolute bottom-0 left-0 h-4 w-4 border-b-2 border-l-2 border-current" />
+            <span className="absolute bottom-0 right-0 h-4 w-4 border-b-2 border-r-2 border-current" />
+          </div>
+
+          {/* Shutter flash */}
+          {isFlashing && (
+            <div className="pointer-events-none absolute inset-0 z-20 bg-white/80" />
+          )}
+
           {/* Center crosshair */}
           <Crosshair className="pointer-events-none absolute h-8 w-8 text-stone-700/70" />
 
