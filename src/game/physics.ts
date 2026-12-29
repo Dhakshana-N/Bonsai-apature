@@ -1,7 +1,15 @@
 import type { Barrier, Checkpoint, Platform } from './types';
 
+export type PlayerAnimState =
+  | 'idle'
+  | 'walk'
+  | 'run'
+  | 'jump'
+  | 'fall'
+  | 'land';
+
 export interface PlayerState {
-  x: number; // world units (0-100 horizontal percentage-like space)
+  x: number; // world units (0-100 horizontal)
   y: number; // world units (0-100 vertical)
   vx: number;
   vy: number;
@@ -12,13 +20,18 @@ export interface PlayerState {
   ridingPlatformId: string | null;
   respawnCount: number;
   stepTimer: number;
+  // Phase 5 responsive controls & animation state
+  coyoteTimer: number;
+  jumpBufferTimer: number;
+  landTimer: number;
+  animState: PlayerAnimState;
 }
 
 export interface MovingPlatformState extends Platform {
   baseX: number;
   baseY: number;
-  dx: number; // displacement this frame
-  dy: number; // displacement this frame
+  dx: number;
+  dy: number;
   moveRangeX?: number;
   moveRangeY?: number;
   moveSpeed?: number;
@@ -29,6 +42,7 @@ export interface InputState {
   left: boolean;
   right: boolean;
   jump: boolean;
+  sprint: boolean;
 }
 
 export interface PhysicsEvents {
@@ -39,16 +53,26 @@ export interface PhysicsEvents {
 }
 
 export const PHYSICS = {
-  gravity: 118, // units / s^2
-  moveSpeed: 34, // units / s
-  jumpVelocity: -52, // units / s
+  gravity: 118,
+  walkSpeed: 28,
+  runSpeed: 42,
+  groundAccel: 210,
+  groundDecel: 240,
+  airAccel: 145,
+  airDecel: 60,
+  jumpVelocity: -52,
+  jumpCutMultiplier: 0.48,
+  coyoteTime: 0.12, // forgiving edge-jump timing
+  jumpBufferTime: 0.12, // pre-landing jump buffer
+  landAnimTime: 0.14,
   maxFallSpeed: 88,
   worldWidth: 100,
   worldHeight: 100,
   fallLimitY: 112,
   platformThickness: 3.5,
   barrierWidth: 2.2,
-  footstepInterval: 0.24,
+  walkStepInterval: 0.28,
+  runStepInterval: 0.18,
 } as const;
 
 export function createPlayerAtCheckpoint(
@@ -68,6 +92,10 @@ export function createPlayerAtCheckpoint(
     ridingPlatformId: null,
     respawnCount: 0,
     stepTimer: 0,
+    coyoteTimer: 0,
+    jumpBufferTimer: 0,
+    landTimer: 0,
+    animState: 'idle',
   };
 }
 
@@ -83,7 +111,7 @@ export function createMovingPlatforms(
       dx: 0,
       dy: 0,
       moveRangeX: isMoving ? 6 : 0,
-      moveRangeY: isMoving ? 0 : 0,
+      moveRangeY: 0,
       moveSpeed: isMoving ? 1.1 + (index % 2) * 0.3 : 0,
       phase: index * 1.4,
     };
@@ -124,6 +152,11 @@ function rectsOverlap(
   return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
 }
 
+function moveToward(current: number, target: number, maxDelta: number): number {
+  if (Math.abs(target - current) <= maxDelta) return target;
+  return current + Math.sign(target - current) * maxDelta;
+}
+
 export function stepPlayerPhysics(
   player: PlayerState,
   input: InputState,
@@ -131,6 +164,7 @@ export function stepPlayerPhysics(
   barriers: Barrier[],
   activeCheckpoint: Checkpoint | undefined,
   dt: number,
+  jumpJustPressed = false,
 ): { player: PlayerState; events: PhysicsEvents } {
   const safeDt = Math.min(Math.max(dt, 0), 0.05);
   const events: PhysicsEvents = {
@@ -140,10 +174,22 @@ export function stepPlayerPhysics(
     respawned: false,
   };
 
-  let { x, y, vx, vy, grounded, facing, ridingPlatformId, stepTimer } = player;
+  let {
+    x,
+    y,
+    vx,
+    vy,
+    grounded,
+    facing,
+    ridingPlatformId,
+    stepTimer,
+    coyoteTimer,
+    jumpBufferTimer,
+    landTimer,
+  } = player;
   const wasGrounded = grounded;
 
-  // Carry the player smoothly with the platform they are standing on
+  // Carry player smoothly with moving platform
   if (wasGrounded && ridingPlatformId) {
     const plat = platforms.find((p) => p.id === ridingPlatformId);
     if (plat) {
@@ -152,18 +198,48 @@ export function stepPlayerPhysics(
     }
   }
 
-  // Horizontal input
+  // Update coyote & jump buffer timers
+  if (wasGrounded) {
+    coyoteTimer = PHYSICS.coyoteTime;
+  } else {
+    coyoteTimer = Math.max(0, coyoteTimer - safeDt);
+  }
+
+  if (jumpJustPressed) {
+    jumpBufferTimer = PHYSICS.jumpBufferTime;
+  } else {
+    jumpBufferTimer = Math.max(0, jumpBufferTimer - safeDt);
+  }
+
+  // Smooth horizontal acceleration & deceleration
   const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-  vx = moveDir * PHYSICS.moveSpeed;
+  const targetSpeed = moveDir * (input.sprint ? PHYSICS.runSpeed : PHYSICS.walkSpeed);
+  const accel = grounded
+    ? moveDir !== 0
+      ? PHYSICS.groundAccel
+      : PHYSICS.groundDecel
+    : moveDir !== 0
+      ? PHYSICS.airAccel
+      : PHYSICS.airDecel;
+
+  vx = moveToward(vx, targetSpeed, accel * safeDt);
   if (moveDir < 0) facing = 'left';
   if (moveDir > 0) facing = 'right';
 
-  // Jump
-  if (input.jump && grounded) {
+  // Execute buffered jump if within coyote window
+  if (jumpBufferTimer > 0 && coyoteTimer > 0) {
     vy = PHYSICS.jumpVelocity;
     grounded = false;
     ridingPlatformId = null;
+    coyoteTimer = 0;
+    jumpBufferTimer = 0;
+    landTimer = 0;
     events.jumped = true;
+  }
+
+  // Variable jump height: cut upward velocity when jump button is released early
+  if (!input.jump && vy < 0) {
+    vy *= Math.pow(PHYSICS.jumpCutMultiplier, safeDt * 12);
   }
 
   // Gravity
@@ -172,7 +248,6 @@ export function stepPlayerPhysics(
   // --- Horizontal pass (walls & locked barriers) ---
   x += vx * safeDt;
 
-  // Clamp to world left/right walls
   if (x < 0) {
     x = 0;
     vx = 0;
@@ -181,7 +256,6 @@ export function stepPlayerPhysics(
     vx = 0;
   }
 
-  // Locked color-coded barriers act as solid walls
   for (const barrier of barriers) {
     if (barrier.unlocked) continue;
     const bx = barrier.x - PHYSICS.barrierWidth / 2;
@@ -204,7 +278,6 @@ export function stepPlayerPhysics(
   const prevTop = y;
   y += vy * safeDt;
 
-  // World ceiling
   if (y < 0) {
     y = 0;
     vy = 0;
@@ -222,15 +295,12 @@ export function stepPlayerPhysics(
     const overlapsX = x + player.width > px && x < px + pw;
     if (!overlapsX) continue;
 
-    // Landing on top of platform
     if (vy >= 0 && prevBottom <= py + 2.5 && y + player.height >= py) {
       y = py - player.height;
       vy = 0;
       grounded = true;
       ridingPlatformId = plat.id;
-    }
-    // Hitting ceiling (underside of platform)
-    else if (vy < 0 && prevTop >= py + ph - 2.5 && y <= py + ph) {
+    } else if (vy < 0 && prevTop >= py + ph - 2.5 && y <= py + ph) {
       y = py + ph;
       vy = 0;
     }
@@ -238,12 +308,20 @@ export function stepPlayerPhysics(
 
   if (grounded && !wasGrounded) {
     events.landed = true;
+    landTimer = PHYSICS.landAnimTime;
+  } else {
+    landTimer = Math.max(0, landTimer - safeDt);
   }
 
-  // Footstep rhythm when walking on a platform
-  if (grounded && Math.abs(vx) > 2) {
+  // Footstep rhythm scaled by walk vs run speed
+  const speed = Math.abs(vx);
+  const isRunning = speed > PHYSICS.walkSpeed + 2;
+  if (grounded && speed > 3) {
     stepTimer += safeDt;
-    if (stepTimer >= PHYSICS.footstepInterval) {
+    const interval = isRunning
+      ? PHYSICS.runStepInterval
+      : PHYSICS.walkStepInterval;
+    if (stepTimer >= interval) {
       stepTimer = 0;
       events.stepped = true;
     }
@@ -251,7 +329,19 @@ export function stepPlayerPhysics(
     stepTimer = 0;
   }
 
-  // Fall off terraces -> respawn at active checkpoint
+  // Determine visual animation state
+  let animState: PlayerAnimState = 'idle';
+  if (landTimer > 0 && grounded) {
+    animState = 'land';
+  } else if (!grounded) {
+    animState = vy < 0 ? 'jump' : 'fall';
+  } else if (isRunning) {
+    animState = 'run';
+  } else if (speed > 2) {
+    animState = 'walk';
+  }
+
+  // Respawn if falling off garden terraces
   if (y > PHYSICS.fallLimitY) {
     const respawned = createPlayerAtCheckpoint(activeCheckpoint);
     events.respawned = true;
@@ -275,6 +365,10 @@ export function stepPlayerPhysics(
       facing,
       ridingPlatformId,
       stepTimer,
+      coyoteTimer,
+      jumpBufferTimer,
+      landTimer,
+      animState,
     },
     events,
   };

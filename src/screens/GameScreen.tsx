@@ -66,7 +66,13 @@ export function GameScreen({
     createPlayerAtCheckpoint(state.checkpoints[0]),
   );
 
-  const inputRef = useRef<InputState>({ left: false, right: false, jump: false });
+  const inputRef = useRef<InputState>({
+    left: false,
+    right: false,
+    jump: false,
+    sprint: false,
+  });
+  const jumpJustPressedRef = useRef(false);
   const platformsRef = useRef<MovingPlatformState[]>(movingPlatforms);
   const playerRef = useRef<PlayerState>(player);
   const stateRef = useRef<GameState>(state);
@@ -91,11 +97,17 @@ export function GameScreen({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') inputRef.current.left = true;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') inputRef.current.right = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        inputRef.current.sprint = true;
+      }
       if (
         e.code === 'Space' ||
         e.code === 'ArrowUp' ||
         e.code === 'KeyW'
       ) {
+        if (!inputRef.current.jump) {
+          jumpJustPressedRef.current = true;
+        }
         inputRef.current.jump = true;
         e.preventDefault();
       }
@@ -103,6 +115,9 @@ export function GameScreen({
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') inputRef.current.left = false;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') inputRef.current.right = false;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        inputRef.current.sprint = false;
+      }
       if (
         e.code === 'Space' ||
         e.code === 'ArrowUp' ||
@@ -141,6 +156,9 @@ export function GameScreen({
         platformsRef.current,
         elapsedSec,
       );
+      const jumpJustPressed = jumpJustPressedRef.current;
+      jumpJustPressedRef.current = false;
+
       const { player: nextPlayer, events } = stepPlayerPhysics(
         playerRef.current,
         inputRef.current,
@@ -148,6 +166,7 @@ export function GameScreen({
         currentState.barriers,
         activeCheckpoint,
         dt,
+        jumpJustPressed,
       );
 
       if (events.jumped) soundEngine.play('jump');
@@ -193,6 +212,7 @@ export function GameScreen({
             label="Stations"
             value={`${capturedCount}/${state.photoStations.length}`}
           />
+          <HudPill label="State" value={player.animState} />
           {player.respawnCount > 0 && (
             <HudPill label="Respawns" value={player.respawnCount.toString()} />
           )}
@@ -244,7 +264,7 @@ export function GameScreen({
           />
         ))}
 
-        {/* Player Character */}
+        {/* Player Character with Animation States */}
         <div
           style={{
             left: `${player.x}%`,
@@ -252,10 +272,22 @@ export function GameScreen({
             width: `${player.width}%`,
             height: `${player.height}%`,
           }}
-          className={`absolute z-10 flex items-start justify-center rounded-t-xl rounded-b-md border border-emerald-300 bg-emerald-400/90 shadow-[0_0_18px_rgba(16,185,129,0.45)] transition-transform ${
+          className={`absolute z-10 flex origin-bottom items-start justify-center rounded-t-xl rounded-b-md border shadow-[0_0_18px_rgba(16,185,129,0.45)] transition-transform duration-100 ${
             player.facing === 'left' ? '-scale-x-100' : ''
+          } ${
+            player.animState === 'jump'
+              ? 'scale-x-90 scale-y-115 border-sky-300 bg-sky-400/90'
+              : player.animState === 'fall'
+                ? 'scale-x-95 scale-y-108 border-amber-300 bg-amber-400/90'
+                : player.animState === 'land'
+                  ? 'scale-x-125 scale-y-75 border-emerald-200 bg-emerald-300'
+                  : player.animState === 'run'
+                    ? 'skew-x-[-10deg] border-emerald-200 bg-emerald-400'
+                    : player.animState === 'walk'
+                      ? 'skew-x-[-4deg] border-emerald-300 bg-emerald-400/95'
+                      : 'border-emerald-300 bg-emerald-400/90'
           }`}
-          title="Player (Move: A/D or Arrows, Jump: W/Up/Space)"
+          title={`State: ${player.animState}`}
         >
           <span className="mt-1 ml-2 h-1.5 w-1.5 rounded-full bg-stone-950" />
         </div>
@@ -345,7 +377,8 @@ export function GameScreen({
         {/* Controls hint */}
         <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-stone-950/70 px-2.5 py-1 text-[10px] text-stone-400">
           Move: <span className="text-stone-200">A / D</span> or{' '}
-          <span className="text-stone-200">← / →</span> · Jump:{' '}
+          <span className="text-stone-200">← / →</span> · Run:{' '}
+          <span className="text-stone-200">Shift</span> · Jump:{' '}
           <span className="text-stone-200">W / ↑ / Space</span>
         </div>
 
