@@ -1,7 +1,11 @@
 import { motion } from 'framer-motion';
-import { ArrowLeft, Grid3X3, Volume2, Zap } from 'lucide-react';
+import { ArrowLeft, Grid3X3, Play, Volume2, Zap } from 'lucide-react';
 import { Button } from '../components';
-import type { GameSettings } from '../game';
+import {
+  SOUND_EFFECTS,
+  soundEngine,
+  type GameSettings,
+} from '../game';
 
 interface SettingsScreenProps {
   settings: GameSettings;
@@ -20,12 +24,12 @@ export function SettingsScreen({
       animate={{ opacity: 1, y: 0 }}
       exit={settings.reducedMotion ? undefined : { opacity: 0, y: -12 }}
       transition={{ duration: 0.3, ease: 'easeOut' }}
-      className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6"
+      className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6"
     >
       <div className="space-y-1">
         <h2 className="text-2xl font-semibold text-stone-100">Preferences</h2>
         <p className="text-sm text-stone-400">
-          Customize the visual feel and feedback for Bonsai Aperture.
+          Customize the visual feel and built-in Web Audio sound effects.
         </p>
       </div>
 
@@ -33,7 +37,7 @@ export function SettingsScreen({
         <ToggleRow
           icon={<Volume2 className="h-4 w-4 text-emerald-400" />}
           title="Sound effects"
-          description="Enable subtle audio cues during interactions."
+          description="Enable built-in Web Audio feedback during gameplay."
           checked={settings.soundEnabled}
           onChange={(checked) => onUpdate({ soundEnabled: checked })}
         />
@@ -51,6 +55,42 @@ export function SettingsScreen({
           checked={settings.showGrid}
           onChange={(checked) => onUpdate({ showGrid: checked })}
         />
+      </div>
+
+      {/* Built-in Sound Effects Preview */}
+      <div className="rounded-2xl border border-stone-800 bg-stone-900/60 p-5 backdrop-blur-sm">
+        <div className="mb-3 flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-stone-100">
+              Sound Effects Tester
+            </h3>
+            <p className="text-xs text-stone-400">
+              Click any cue to preview the synthesized audio.
+            </p>
+          </div>
+          <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+            Web Audio API
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {SOUND_EFFECTS.map((sfx) => (
+            <button
+              key={sfx.id}
+              type="button"
+              onClick={() => soundEngine.play(sfx.id, true)}
+              className="flex flex-col items-start rounded-xl border border-stone-800 bg-stone-950/60 px-3 py-2 text-left transition-colors hover:border-emerald-500/40 hover:bg-stone-800/60 cursor-pointer"
+            >
+              <div className="flex w-full items-center justify-between text-xs font-medium text-stone-100">
+                <span>{sfx.label}</span>
+                <Play className="h-3 w-3 text-emerald-400" />
+              </div>
+              <span className="mt-0.5 text-[10px] text-stone-400">
+                {sfx.description}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
 
       <div>

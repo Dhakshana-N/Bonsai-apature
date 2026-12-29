@@ -9,6 +9,7 @@ import {
   createInitialGameState,
   resetProgress,
   selectFilterColor,
+  soundEngine,
   startLevel,
   togglePauseState,
   type GameSettings,
@@ -41,9 +42,25 @@ export default function App() {
   const handleCaptureStation = (stationId: string) => {
     setGameState((prev) => {
       const next = captureStation(prev, stationId);
-      if (next.status === 'levelComplete') setScreen('levelComplete');
-      if (next.status === 'gameOver') setScreen('gameOver');
-      if (next.status === 'victory') setScreen('victory');
+      if (next.status === 'levelComplete') {
+        soundEngine.play('shutterSnap');
+        soundEngine.play('levelComplete');
+        setScreen('levelComplete');
+      } else if (next.status === 'victory') {
+        soundEngine.play('shutterSnap');
+        soundEngine.play('levelComplete');
+        setScreen('victory');
+      } else if (next.status === 'gameOver') {
+        soundEngine.play('land');
+        setScreen('gameOver');
+      } else if (next.mistakesLeft < prev.mistakesLeft) {
+        soundEngine.play('land');
+      } else if (next.score > prev.score) {
+        soundEngine.play('shutterSnap');
+        if (next.focus >= 85) {
+          soundEngine.play('perfectChime');
+        }
+      }
       return next;
     });
   };
@@ -62,7 +79,11 @@ export default function App() {
   };
 
   const handleUpdateSettings = (patch: Partial<GameSettings>) => {
-    setSettings((prev) => ({ ...prev, ...patch }));
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      soundEngine.setEnabled(next.soundEnabled);
+      return next;
+    });
   };
 
   const isActiveStage = screen === 'playing' || screen === 'paused';
@@ -115,15 +136,18 @@ export default function App() {
             key="game"
             state={gameState}
             reducedMotion={settings.reducedMotion}
-            onAdjustAperture={(delta) =>
-              setGameState((prev) => adjustAperture(prev, delta))
-            }
-            onSelectColor={(color) =>
-              setGameState((prev) => selectFilterColor(prev, color))
-            }
-            onActivateCheckpoint={(id) =>
-              setGameState((prev) => activateCheckpoint(prev, id))
-            }
+            onAdjustAperture={(delta) => {
+              soundEngine.play('irisClick');
+              setGameState((prev) => adjustAperture(prev, delta));
+            }}
+            onSelectColor={(color) => {
+              soundEngine.play('barrierShift');
+              setGameState((prev) => selectFilterColor(prev, color));
+            }}
+            onActivateCheckpoint={(id) => {
+              soundEngine.play('checkpoint');
+              setGameState((prev) => activateCheckpoint(prev, id));
+            }}
             onCaptureStation={handleCaptureStation}
             onTogglePause={handleTogglePause}
             onRestartLevel={() => handleStartLevel(gameState.levelId)}
