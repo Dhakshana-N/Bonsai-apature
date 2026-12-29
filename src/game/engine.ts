@@ -90,16 +90,6 @@ export function captureStation(
   const station = state.photoStations.find((s) => s.id === stationId);
   if (!station || station.captured) return state;
 
-  // Must match the color filter to avoid a mistake
-  if (station.color !== state.activeColor) {
-    const mistakesLeft = Math.max(0, state.mistakesLeft - 1);
-    return {
-      ...state,
-      mistakesLeft,
-      status: mistakesLeft === 0 ? 'gameOver' : state.status,
-    };
-  }
-
   const nextStations = state.photoStations.map((s) =>
     s.id === stationId ? { ...s, captured: true } : s,
   );
@@ -110,6 +100,7 @@ export function captureStation(
     return {
       ...state,
       score: nextScore,
+      activeColor: station.color,
       photoStations: nextStations,
     };
   }
