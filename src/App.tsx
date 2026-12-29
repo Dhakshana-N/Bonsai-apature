@@ -152,6 +152,11 @@ export default function App() {
             onTogglePause={handleTogglePause}
             onRestartLevel={() => handleStartLevel(gameState.levelId)}
             onExitToLevels={() => setScreen('levelSelect')}
+            onTimeUp={() => {
+              soundEngine.play('land');
+              setGameState((prev) => ({ ...prev, status: 'gameOver' }));
+              setScreen('gameOver');
+            }}
           />
         )}
 

@@ -43,6 +43,7 @@ interface GameScreenProps {
   onTogglePause: () => void;
   onRestartLevel: () => void;
   onExitToLevels: () => void;
+  onTimeUp: () => void;
 }
 
 const FILTER_OPTIONS: BarrierColor[] = ['emerald', 'amber', 'sky', 'rose'];
@@ -57,10 +58,14 @@ export function GameScreen({
   onTogglePause,
   onRestartLevel,
   onExitToLevels,
+  onTimeUp,
 }: GameScreenProps) {
   const level = getLevelById(state.levelId);
   const isPaused = state.status === 'paused';
   const capturedCount = state.photoStations.filter((s) => s.captured).length;
+  const levelDurationSec = 75 + level.id * 15;
+  const [timeLeftSec, setTimeLeftSec] = useState(levelDurationSec);
+  const timeLeftRef = useRef(levelDurationSec);
 
   const [movingPlatforms, setMovingPlatforms] = useState<MovingPlatformState[]>(
     () => createMovingPlatforms(state.platforms),
@@ -92,7 +97,7 @@ export function GameScreen({
 
   stateRef.current = state;
 
-  // Reset physics when switching levels
+  // Reset physics and twilight timer when switching levels
   useEffect(() => {
     const freshPlatforms = createMovingPlatforms(state.platforms);
     const activeCp =
@@ -103,6 +108,9 @@ export function GameScreen({
     playerRef.current = freshPlayer;
     setMovingPlatforms(freshPlatforms);
     setPlayer(freshPlayer);
+    const duration = 75 + state.levelId * 15;
+    timeLeftRef.current = duration;
+    setTimeLeftSec(duration);
   }, [state.levelId]);
 
   // Keyboard controls
@@ -112,6 +120,30 @@ export function GameScreen({
       if (e.code === 'ArrowRight' || e.code === 'KeyD') inputRef.current.right = true;
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         inputRef.current.sprint = true;
+      }
+      if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (activeStationId) {
+          setActiveStationId(null);
+        } else {
+          onTogglePause();
+        }
+        return;
+      }
+      if (e.code === 'KeyE' || e.code === 'Enter') {
+        if (activeStationId || isPaused) return;
+        const currentState = stateRef.current;
+        const px = playerRef.current.x + playerRef.current.width / 2;
+        const py = playerRef.current.y + playerRef.current.height / 2;
+        const nearestStation = currentState.photoStations
+          .filter((s) => !s.captured)
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py),
+          )[0];
+        if (nearestStation) {
+          setActiveStationId(nearestStation.id);
+        }
+        return;
       }
       if (
         e.code === 'Space' ||
@@ -158,6 +190,15 @@ export function GameScreen({
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
       elapsedSec += dt;
+
+      // Update fading twilight countdown timer
+      const nextTime = Math.max(0, timeLeftRef.current - dt);
+      timeLeftRef.current = nextTime;
+      setTimeLeftSec(nextTime);
+      if (nextTime === 0) {
+        onTimeUp();
+        return;
+      }
 
       const currentState = stateRef.current;
       const activeCheckpoint =
@@ -248,6 +289,10 @@ export function GameScreen({
           <HudPill
             label="Stations"
             value={`${capturedCount}/${state.photoStations.length}`}
+          />
+          <HudPill
+            label="Twilight"
+            value={`${Math.floor(timeLeftSec / 60)}:${String(Math.floor(timeLeftSec % 60)).padStart(2, '0')}`}
           />
           <HudPill label="State" value={player.animState} />
           {player.respawnCount > 0 && (
@@ -483,10 +528,11 @@ export function GameScreen({
 
         {/* Controls hint */}
         <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-stone-950/70 px-2.5 py-1 text-[10px] text-stone-400">
-          Move: <span className="text-stone-200">A / D</span> or{' '}
-          <span className="text-stone-200">← / →</span> · Run:{' '}
+          Move: <span className="text-stone-200">A/D</span> · Run:{' '}
           <span className="text-stone-200">Shift</span> · Jump:{' '}
-          <span className="text-stone-200">W / ↑ / Space</span>
+          <span className="text-stone-200">W/Space</span> · Camera:{' '}
+          <span className="text-stone-200">E</span> · Pause:{' '}
+          <span className="text-stone-200">P/Esc</span>
         </div>
 
         {/* Pause Menu Overlay */}
