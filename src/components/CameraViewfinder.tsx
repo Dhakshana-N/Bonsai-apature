@@ -58,7 +58,13 @@ export function CameraViewfinder({
     soundEngine.play('irisClick');
   };
 
+  const canCapture = accuracy >= 70;
+
   const handleCapture = () => {
+    if (!canCapture || isFlashing) {
+      soundEngine.play('irisClick');
+      return;
+    }
     setIsFlashing(true);
     soundEngine.play('shutterSnap');
     if (isPerfect) {
@@ -271,10 +277,15 @@ export function CameraViewfinder({
               Cancel
             </Button>
             <Button
+              disabled={!canCapture}
               onClick={handleCapture}
               icon={<Camera className="h-4 w-4" />}
             >
-              {isPerfect ? 'Perfect Capture (+Bonus)' : 'Capture Photo'}
+              {!canCapture
+                ? 'Focus to 70%+'
+                : isPerfect
+                  ? 'Perfect Capture (+Bonus)'
+                  : 'Capture Photo'}
             </Button>
           </div>
         </div>
