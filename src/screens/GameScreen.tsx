@@ -13,7 +13,7 @@ import {
   Shield,
   ShieldCheck,
 } from 'lucide-react';
-import { Button, CameraViewfinder } from '../components';
+import { Button, CameraViewfinder, TwilightGarden } from '../components';
 import {
   BARRIER_COLORS,
   GAME_LIMITS,
@@ -275,7 +275,13 @@ export function GameScreen({
       </div>
 
       {/* Stage Viewport */}
-      <div className="relative h-80 w-full overflow-hidden rounded-3xl border border-stone-800 bg-gradient-to-b from-stone-900/80 via-stone-950/90 to-stone-950 shadow-inner sm:h-96">
+      <div className="relative h-80 w-full overflow-hidden rounded-3xl border border-stone-800 shadow-inner sm:h-96">
+        {/* Atmospheric twilight Japanese garden background with smooth player-following parallax */}
+        <TwilightGarden
+          cameraX={player.x + player.width / 2}
+          reducedMotion={reducedMotion}
+        />
+
         {/* Platforms (grass, wood, stone, pergola surfaces) */}
         {movingPlatforms.map((platform) => {
           const surfaceClass =
